@@ -8,14 +8,21 @@
 # @claude_badge on the window (shown in the window tab). done/error mean "finished and
 # you haven't looked yet": they drop to idle once the window is viewed. waiting/done/error
 # ring the pane's bell and post a macOS notification unless the pane is on screen.
+#
+# In a ticket-loop window (its @ticket has ai-docs/loops/<key>/state.json), a turn that ends
+# with a wakeup scheduled is "sleeping", not "done": no bell, no notification, and
+# claude-jump.sh skips it. A prompt that waits on you there also goes out through ntfy.
 
 set -u
+
+LOOPS_DIR=$HOME/Developer/reserv/ai-docs/loops
 
 badge_for() {
 	case "$1" in
 	working) echo '#[fg=#{@thm_yellow}] ' ;;
 	waiting) echo '#[fg=#{@thm_red}] ' ;;
 	done) echo '#[fg=#{@thm_green}] ' ;;
+	sleeping) echo '#[fg=#{@thm_blue}]z ' ;;
 	error) echo '#[fg=#{@thm_red}] ' ;;
 	esac
 }
@@ -43,6 +50,18 @@ notify() {
 		"$title" "$message" >/dev/null 2>&1 &
 }
 
+loop_key() {
+	local key
+	key=$(tmux show -w -t "$1" -qv @ticket)
+	[ -n "$key" ] && [ -f "$LOOPS_DIR/$key/state.json" ] && echo "$key"
+}
+
+loop_is_sleeping() {
+	local wakeup
+	wakeup=$(jq -r '.next_wakeup // empty' "$LOOPS_DIR/$1/state.json" 2>/dev/null)
+	[ -n "$wakeup" ] && [[ "$wakeup" > "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]]
+}
+
 state=${1:-}
 
 if [ "$state" = seen ]; then
@@ -68,6 +87,11 @@ idle | working)
 	[ "$(tmux show -p -t "$pane" -qv @claude_state)" = "$state" ] || set_state "$pane" "$state"
 	;;
 waiting | done | error)
+	loop=$(loop_key "$pane")
+	if [ "$state" = done ] && [ -n "$loop" ] && loop_is_sleeping "$loop"; then
+		[ "$(tmux show -p -t "$pane" -qv @claude_state)" = sleeping ] || set_state "$pane" sleeping
+		exit 0
+	fi
 	if on_screen "$pane"; then
 		[ "$state" = waiting ] && set_state "$pane" waiting || set_state "$pane" idle
 		exit 0
@@ -79,6 +103,9 @@ waiting | done | error)
 	error) message="Stopped with an error" ;;
 	esac
 	notify "$pane" "${message:-Needs your input}"
+	if [ -n "$loop" ] && [ "$state" != done ]; then
+		"$LOOPS_DIR/_tooling/bin/notify" "$loop" "Claude is $state in the terminal and the loop is paused" --urgent >/dev/null 2>&1 &
+	fi
 	;;
 *)
 	echo "usage: $0 idle|working|waiting|done|error|end | seen <window>" >&2
