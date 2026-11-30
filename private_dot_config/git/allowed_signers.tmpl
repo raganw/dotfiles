@@ -3,3 +3,8 @@
 {{ .email }} {{ onepasswordRead (join "/" (list .onepassword.secrets.claude_code_ssh "claude_code_ed25519.pub")) | trim }}
 {{ .email }} namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPspuxZEQcPnyrgJFvgWL+yA9mn2BlaNO+oIDUru/Uep dokploy-sweep report signing
 {{- end }}
+{{- /* Local key Claude Code signs commits with, generated per machine */ -}}
+{{- $claudeSigning := joinPath .chezmoi.homeDir ".ssh/claude_signing.pub" }}
+{{- if stat $claudeSigning }}
+{{ .email }} {{ include $claudeSigning | trim }}
+{{- end }}
