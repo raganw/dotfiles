@@ -1,4 +1,9 @@
 {{- /* chezmoi:modify-template */ -}}
+{{- /*
+  On work laptops a root-run security agent rewrites this file whenever it
+  changes and leaves it at 755, so `chezmoi status` always shows MM there.
+  The contents still match; only the mode drifts. Re-applying won't fix it.
+*/ -}}
 {{- $settings := .chezmoi.stdin | default "{}" | fromJson -}}
 {{- $settings = merge $settings (includeTemplate "claude-settings-defaults.json.tmpl" . | fromJson) -}}
 {{- $fragments := list (includeTemplate "claude-settings.json.tmpl" . | fromJson) -}}
