@@ -112,6 +112,7 @@ set-hook -g 'after-kill-pane[0]' 'run-shell -b "~/.config/tmux/scripts/sidebar.s
 bind -N 'Jump to the next Claude waiting on you' g run-shell '~/.config/tmux/scripts/claude-jump.sh'
 {{- if .is_work }}
 bind -N 'Open a ticket window' T display-popup -E -w 80% -h 60% "~/Developer/reserv/ai-docs/scripts/ticket-window --pick-base || { echo; echo 'Press enter to close'; read -r _; }"
+bind -N 'Review a PR' P display-popup -E -w 80% -h 60% "~/Developer/reserv/ai-docs/scripts/pr-review-window || { echo; echo 'Press enter to close'; read -r _; }"
 bind -N 'Ticket dashboard' G display-popup -E -w 90% -h 85% '~/Developer/reserv/ai-docs/scripts/ticket-dash'
 bind -N 'Review ticket reflections' F display-popup -E -w 90% -h 85% '~/Developer/reserv/ai-docs/scripts/ticket-reflections'
 
